@@ -1,0 +1,339 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Upload PDF · LiteParse + OCRia-nano Tester</title>
+<style>
+  :root {
+    --bg: #f6f7f9; --panel: #ffffff; --ink: #1b1f24; --muted: #5f6b7a; --line: #e2e6eb;
+    --accent: #2f5fd0; --accent-soft: #e8eefc; --ok: #1f7a4d; --ok-soft: #e7f6ee;
+    --err: #b42318; --err-soft: #fdeceb; --code: #0f1720;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #111418; --panel: #191d23; --ink: #e8ebef; --muted: #98a2b0; --line: #2a3039;
+      --accent: #7aa2ff; --accent-soft: #1d2740; --ok: #4cc38a; --ok-soft: #142c22;
+      --err: #ff7b72; --err-soft: #33191b; --code: #0b0e12;
+    }
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; font: 15px/1.5 system-ui, -apple-system, "Segoe UI", sans-serif; background: var(--bg); color: var(--ink); }
+  header { padding: 18px 28px 10px; display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 12px; }
+  header h1 { font-size: 20px; margin: 0; }
+  header p { margin: 4px 0 0; color: var(--muted); font-size: 13px; }
+  .badge { display: inline-flex; align-items: center; gap: 8px; padding: 6px 12px; border-radius: 999px;
+           border: 1px solid var(--line); background: var(--panel); font-size: 12.5px; color: var(--muted); }
+  .badge.ok { border-color: var(--ok); background: var(--ok-soft); color: var(--ok); }
+  .badge.err { border-color: var(--err); background: var(--err-soft); color: var(--err); }
+  .badge button { font: inherit; font-size: 12px; padding: 2px 8px; border-radius: 6px; border: 1px solid currentColor;
+                  background: none; color: inherit; cursor: pointer; }
+  main { display: grid; grid-template-columns: 340px 1fr; gap: 20px; padding: 12px 28px 28px; align-items: start; }
+  @media (max-width: 920px) { main { grid-template-columns: 1fr; } }
+  .panel { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; }
+  .side { padding: 16px; display: flex; flex-direction: column; gap: 14px; }
+  #drop { padding: 24px 16px; text-align: center; border: 2px dashed var(--line); border-radius: 10px; cursor: pointer;
+          transition: border-color .15s, background .15s; display: flex; flex-direction: column; align-items: center; gap: 8px; }
+  #drop.over { border-color: var(--accent); background: var(--accent-soft); }
+  .upload-btn { display: inline-block; padding: 8px 16px; border-radius: 7px; border: none; background: var(--accent);
+                color: #fff; font: inherit; font-size: 13.5px; font-weight: 600; cursor: pointer; }
+  #drop span { color: var(--muted); font-size: 12.5px; }
+  .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+  label.fld { font-size: 12.5px; color: var(--muted); display: flex; flex-direction: column; gap: 4px; }
+  input[type=password], input[type=text], select {
+    padding: 7px 10px; border: 1px solid var(--line); border-radius: 6px; background: var(--bg); color: var(--ink); font: inherit; font-size: 13.5px;
+  }
+  .rerun { width: 100%; padding: 8px 12px; border-radius: 6px; border: 1px solid var(--line); background: var(--bg);
+           color: var(--ink); font: inherit; font-size: 13px; font-weight: 500; cursor: pointer; }
+  .rerun:hover:not(:disabled) { border-color: var(--accent); color: var(--accent); }
+  .rerun:disabled { opacity: .45; cursor: default; }
+  ul#files { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
+  ul#files li { padding: 8px 10px; border: 1px solid var(--line); border-radius: 6px; cursor: pointer; font-size: 13px;
+                display: flex; justify-content: space-between; gap: 8px; }
+  ul#files li.active { border-color: var(--accent); background: var(--accent-soft); }
+  ul#files li .n { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .st { flex: none; font-size: 12px; color: var(--muted); }
+  .st.ok { color: var(--ok); } .st.err { color: var(--err); }
+  .out { min-height: 480px; display: flex; flex-direction: column; }
+  .bar { display: flex; align-items: center; gap: 8px; padding: 10px 14px; border-bottom: 1px solid var(--line); flex-wrap: wrap; }
+  .tabs { display: flex; flex-wrap: wrap; gap: 4px; }
+  .tabs button, .bar .act { font: inherit; font-size: 13px; padding: 6px 11px; border-radius: 6px; border: 1px solid transparent;
+                            background: none; color: var(--muted); cursor: pointer; }
+  .tabs button.on { background: var(--accent-soft); color: var(--accent); font-weight: 600; }
+  .bar .act { border-color: var(--line); color: var(--ink); }
+  .bar .act:disabled { opacity: .4; cursor: default; }
+  .spacer { flex: 1; }
+  .meta { font-size: 12.5px; color: var(--muted); padding: 8px 14px; border-bottom: 1px solid var(--line); }
+  .view { padding: 14px; overflow: auto; flex: 1; }
+  .empty { color: var(--muted); text-align: center; padding: 80px 20px; }
+  .section-title { font-size: 12.5px; text-transform: uppercase; letter-spacing: .04em; color: var(--muted); margin: 16px 0 6px; font-weight: 600; }
+  .section-title:first-child { margin-top: 0; }
+  table { border-collapse: collapse; width: 100%; font-size: 13.5px; margin-bottom: 12px; }
+  th, td { text-align: left; padding: 7px 10px; border-bottom: 1px solid var(--line); vertical-align: top; }
+  th { color: var(--muted); font-weight: 600; white-space: nowrap; font-size: 12.5px; }
+  td.k { width: 34%; font-weight: 500; }
+  .tbl { margin-bottom: 20px; }
+  .tbl h3 { font-size: 13px; margin: 0 0 6px; color: var(--muted); font-weight: 600; }
+  pre { margin: 0; background: var(--code); color: #d6e2f0; padding: 14px; border-radius: 8px; font: 12.5px/1.45 ui-monospace, Consolas, monospace;
+        white-space: pre-wrap; word-break: break-word; }
+  .pill { display: inline-block; padding: 2px 7px; border-radius: 999px; font-size: 11.5px; background: var(--accent-soft); color: var(--accent); margin-right: 6px; }
+  .err-box { color: var(--err); padding: 20px; }
+  .spin { display: inline-block; width: 12px; height: 12px; border: 2px solid var(--line); border-top-color: var(--accent); border-radius: 50%;
+          animation: r .8s linear infinite; vertical-align: -2px; }
+  @keyframes r { to { transform: rotate(360deg); } }
+</style>
+</head>
+<body>
+<header>
+  <div>
+    <h1>LiteParse + OCRia-nano Tester</h1>
+    <p>Upload a PDF to test the local OCRia-nano model and inspect extracted values, tables, markdown, and layout blocks.</p>
+  </div>
+  <div class="badge" id="modelBadge">Checking OCRia-nano model…</div>
+</header>
+<main>
+  <section class="panel side">
+    <div id="drop" tabindex="0" role="button" aria-label="Upload PDF">
+      <button type="button" class="upload-btn">Upload PDF</button>
+      <span>Drop PDF files here or click to choose</span>
+      <input id="picker" type="file" accept="application/pdf,.pdf" multiple hidden>
+    </div>
+
+    <div class="grid2">
+      <label class="fld">OCR Backend
+        <select id="backend">
+          <option value="ocria-nano" selected>ocria-nano</option>
+          <option value="tesseract">tesseract</option>
+          <option value="off">off (native only)</option>
+        </select>
+      </label>
+      <label class="fld">DPI
+        <select id="dpi">
+          <option value="300" selected>300 (default)</option>
+          <option value="200">200</option>
+          <option value="150">150</option>
+        </select>
+      </label>
+    </div>
+
+    <div class="grid2">
+      <label class="fld">OCR Language
+        <input id="lang" type="text" placeholder="default (auto)" autocomplete="off">
+      </label>
+      <label class="fld">PDF Password
+        <input id="pw" type="password" autocomplete="off" placeholder="optional">
+      </label>
+    </div>
+
+    <button type="button" class="rerun" id="rerun" disabled>Re-run selected PDF with current settings</button>
+    <ul id="files"></ul>
+  </section>
+
+  <section class="panel out">
+    <div class="bar">
+      <div class="tabs" role="tablist">
+        <button data-tab="values" class="on">Output Values</button>
+        <button data-tab="markdown">Markdown</button>
+        <button data-tab="tables">Tables</button>
+        <button data-tab="layout">OCR &amp; Layout</button>
+        <button data-tab="text">Raw Text</button>
+        <button data-tab="json">JSON</button>
+      </div>
+      <span class="spacer"></span>
+      <button class="act" id="copy" disabled>Copy JSON</button>
+      <button class="act" id="download" disabled>Download .json</button>
+    </div>
+    <div class="meta" id="meta" hidden></div>
+    <div class="view" id="view"><div class="empty">Upload a PDF on the left to see extracted output values.</div></div>
+  </section>
+</main>
+
+<script>
+const $ = s => document.querySelector(s);
+const drop = $('#drop'), picker = $('#picker'), list = $('#files'), view = $('#view'), meta = $('#meta');
+const badge = $('#modelBadge'), rerunBtn = $('#rerun');
+const docs = [];           // {id, name, file, status, result, error}
+let current = null, tab = 'values', queue = Promise.resolve();
+
+const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+
+async function loadHealth() {
+  try {
+    const r = await fetch('/api/health');
+    const h = await r.json();
+    if (h.ocria_nano_installed && h.model) {
+      const mb = (h.model.size_bytes / (1024 * 1024)).toFixed(1);
+      badge.className = 'badge ok';
+      badge.textContent = `${h.model.name}@${h.model.version || '?'} · ${mb} MB · Ready (LiteParse ${h.liteparse_version || ''})`;
+    } else {
+      badge.className = 'badge err';
+      badge.innerHTML = 'ocria-nano not pulled <button type="button" id="pullBtn">Pull model</button>';
+      $('#pullBtn').addEventListener('click', pullModel);
+    }
+  } catch {
+    badge.className = 'badge err';
+    badge.textContent = 'Server unreachable';
+  }
+}
+
+async function pullModel() {
+  badge.className = 'badge';
+  badge.innerHTML = '<span class="spin"></span> Pulling ocria-nano…';
+  try {
+    const r = await fetch('/api/models/pull', {method: 'POST'});
+    if (!r.ok) throw new Error('Pull failed');
+    await loadHealth();
+  } catch (e) {
+    badge.className = 'badge err';
+    badge.textContent = e.message;
+  }
+}
+
+loadHealth();
+
+drop.addEventListener('click', () => picker.click());
+drop.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); picker.click(); } });
+picker.addEventListener('change', () => { addFiles(picker.files); picker.value = ''; });
+['dragenter','dragover'].forEach(ev => drop.addEventListener(ev, e => { e.preventDefault(); drop.classList.add('over'); }));
+['dragleave','drop'].forEach(ev => drop.addEventListener(ev, e => { e.preventDefault(); drop.classList.remove('over'); }));
+drop.addEventListener('drop', e => addFiles(e.dataTransfer.files));
+window.addEventListener('dragover', e => e.preventDefault());
+window.addEventListener('drop', e => { e.preventDefault(); if (!drop.contains(e.target)) addFiles(e.dataTransfer.files); });
+
+document.querySelectorAll('.tabs button').forEach(b => b.addEventListener('click', () => {
+  tab = b.dataset.tab;
+  document.querySelectorAll('.tabs button').forEach(x => x.classList.toggle('on', x === b));
+  render();
+}));
+
+rerunBtn.addEventListener('click', () => {
+  const d = docs.find(x => x.id === current);
+  if (!d) return;
+  const opts = readOptions();
+  queue = queue.then(() => run(d, opts));
+});
+
+$('#copy').addEventListener('click', async () => {
+  const d = docs.find(x => x.id === current); if (!d?.result) return;
+  await navigator.clipboard.writeText(JSON.stringify(d.result, null, 2));
+  $('#copy').textContent = 'Copied'; setTimeout(() => $('#copy').textContent = 'Copy JSON', 1200);
+});
+$('#download').addEventListener('click', () => {
+  const d = docs.find(x => x.id === current); if (!d?.result) return;
+  const blob = new Blob([JSON.stringify(d.result, null, 2)], {type: 'application/json'});
+  const a = Object.assign(document.createElement('a'), {href: URL.createObjectURL(blob), download: d.name.replace(/\.pdf$/i, '') + '.json'});
+  a.click(); URL.revokeObjectURL(a.href);
+});
+
+function readOptions() {
+  return {
+    password: $('#pw').value,
+    ocr_backend: $('#backend').value,
+    dpi: $('#dpi').value,
+    ocr_language: $('#lang').value.trim(),
+  };
+}
+
+function addFiles(files) {
+  const opts = readOptions();
+  for (const f of files) {
+    if (!/\.pdf$/i.test(f.name) && f.type !== 'application/pdf') continue;
+    const d = {id: crypto.randomUUID(), name: f.name, file: f, status: 'queued'};
+    docs.unshift(d);
+    queue = queue.then(() => run(d, opts));
+  }
+  current = docs[0]?.id ?? null;
+  drawList(); render();
+}
+
+async function run(d, opts) {
+  d.status = 'working'; d.error = null; drawList(); render();
+  const fd = new FormData();
+  fd.append('file', d.file);
+  fd.append('password', opts.password || '');
+  fd.append('ocr_backend', opts.ocr_backend || 'ocria-nano');
+  fd.append('dpi', opts.dpi || '300');
+  fd.append('ocr_language', opts.ocr_language || '');
+  try {
+    const r = await fetch('/api/extract', {method: 'POST', body: fd});
+    const body = await r.json().catch(() => ({}));
+    if (!r.ok) throw new Error(body.detail || `HTTP ${r.status}`);
+    d.result = body; d.status = 'done';
+  } catch (e) { d.error = e.message; d.status = 'error'; }
+  drawList(); render();
+}
+
+function drawList() {
+  list.innerHTML = docs.map(d => {
+    const st = {queued: 'queued', working: '<span class="spin"></span>', done: 'done', error: 'failed'}[d.status];
+    const cls = d.status === 'done' ? 'ok' : d.status === 'error' ? 'err' : '';
+    return `<li data-id="${d.id}" class="${d.id === current ? 'active' : ''}"><span class="n" title="${esc(d.name)}">${esc(d.name)}</span><span class="st ${cls}">${st}</span></li>`;
+  }).join('');
+  list.querySelectorAll('li').forEach(li => li.addEventListener('click', () => { current = li.dataset.id; drawList(); render(); }));
+}
+
+function kvTable(title, entries) {
+  if (!entries.length) return '';
+  return `<div class="section-title">${esc(title)}</div>
+    <table><thead><tr><th>Key</th><th>Value</th></tr></thead><tbody>${entries.map(([k, v]) =>
+      `<tr><td class="k">${esc(k)}</td><td>${Array.isArray(v) ? v.map(esc).join('<br>') : esc(v)}</td></tr>`).join('')}</tbody></table>`;
+}
+
+function render() {
+  const d = docs.find(x => x.id === current);
+  const ready = !!d?.result;
+  $('#copy').disabled = $('#download').disabled = !ready;
+  rerunBtn.disabled = !d || d.status === 'working' || d.status === 'queued';
+  meta.hidden = !ready;
+  if (!d) { view.innerHTML = '<div class="empty">Upload a PDF on the left to see extracted output values.</div>'; return; }
+  if (d.status === 'queued' || d.status === 'working') { view.innerHTML = `<div class="empty"><span class="spin"></span> Running ${esc($('#backend').value)} on ${esc(d.name)}…</div>`; return; }
+  if (d.status === 'error') { view.innerHTML = `<div class="err-box">${esc(d.error)}</div>`; return; }
+
+  const r = d.result, doc = r.document, proc = r.processing;
+  const confs = r.pages.map(p => p.ocr_stats?.avg_confidence).filter(x => x != null);
+  const avgConf = confs.length ? ` · avg conf ${(confs.reduce((a, b) => a + b, 0) / confs.length * 100).toFixed(1)}%` : '';
+  const modelLabel = proc.model_version ? `${proc.ocr_backend}@${proc.model_version}` : proc.ocr_backend;
+  meta.textContent = `${doc.page_count} page(s) · ${(doc.size_bytes / 1024).toFixed(0)} KB · ${Object.keys(r.key_values).length} values · ${r.tables.length} table(s) · ${modelLabel} · ${proc.dpi} DPI${avgConf} · ${proc.seconds}s`;
+
+  if (tab === 'json') { view.innerHTML = `<pre>${esc(JSON.stringify(r, null, 2))}</pre>`; return; }
+  if (tab === 'text') {
+    view.innerHTML = r.pages.map(p => `<div class="tbl"><h3>Page ${p.page}</h3><pre>${esc(p.text || '(empty)')}</pre></div>`).join('');
+    return;
+  }
+  if (tab === 'markdown') {
+    view.innerHTML = r.pages.map(p => `<div class="tbl"><h3>Page ${p.page}</h3><pre>${esc(p.markdown || p.text || '(empty)')}</pre></div>`).join('');
+    return;
+  }
+  if (tab === 'tables') {
+    view.innerHTML = r.tables.length ? r.tables.map((t, i) => `<div class="tbl"><h3>Table ${i + 1} · page ${t.page} · ${t.row_count} rows</h3>
+      <table><thead><tr>${t.columns.map(c => `<th>${esc(c)}</th>`).join('')}</tr></thead>
+      <tbody>${t.rows.map(row => `<tr>${t.columns.map(c => `<td>${esc(row[c])}</td>`).join('')}</tr>`).join('')}</tbody></table></div>`).join('')
+      : '<div class="empty">No tables detected.</div>';
+    return;
+  }
+  if (tab === 'layout') {
+    view.innerHTML = r.pages.map(p => {
+      const c = p.complexity || {};
+      const s = p.ocr_stats || {};
+      const reasons = (c.reasons || []).join(', ') || 'native-text';
+      const confText = s.avg_confidence != null ? `avg ${(s.avg_confidence * 100).toFixed(1)}% / min ${(s.min_confidence * 100).toFixed(1)}%` : 'native (no OCR)';
+      const blocksHtml = (p.blocks || []).length
+        ? `<table><thead><tr><th>Kind</th><th>BBox (x, y, w, h)</th><th>Content</th></tr></thead><tbody>${p.blocks.map(b =>
+            `<tr><td><span class="pill">${esc(b.kind)}${b.level ? ' H' + b.level : ''}</span></td><td>${b.bbox ? `${b.bbox.x}, ${b.bbox.y}, ${b.bbox.width}, ${b.bbox.height}` : '—'}</td><td>${esc((b.text || (b.row_count != null ? b.row_count + ' table rows' : '')).slice(0, 220))}</td></tr>`
+          ).join('')}</tbody></table>`
+        : '<p class="muted">No blocks emitted.</p>';
+      return `<div class="tbl"><h3>Page ${p.page} · needs_ocr=${esc(c.needs_ocr)} (${esc(reasons)}) · OCR items ${esc(s.ocr_items)}/${esc(s.total_items)} · ${esc(confText)}</h3>${blocksHtml}</div>`;
+    }).join('');
+    return;
+  }
+
+  const kvHtml = kvTable('Extracted Key / Value Pairs', Object.entries(r.key_values));
+  const formHtml = kvTable('Form Fields', Object.entries(r.form_fields));
+  const docHtml = kvTable('Document Metadata', Object.entries(doc));
+  view.innerHTML = (kvHtml || formHtml)
+    ? kvHtml + formHtml + docHtml
+    : '<div class="empty">No key/value fields found. Check Markdown, Tables, or Raw Text tabs.</div>' + docHtml;
+}
+</script>
+</body>
+</html>
