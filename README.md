@@ -7,7 +7,8 @@ Digital PDFs are read from their native text layer; scanned or image-only pages 
 ## Setup (one time)
 
 ```powershell
-cd D:\Projects\pdf-to-json-ocria
+git clone https://github.com/PavanBrahmaji0/pdf-to-json-ocria.git
+cd pdf-to-json-ocria
 python -m venv .venv
 .venv\Scripts\pip install -r requirements.txt
 .venv\Scripts\lit models pull ocria-nano
@@ -30,9 +31,13 @@ Then open <http://127.0.0.1:8000>.
 ## API
 
 ```bash
-curl -F file=@samples/scanned_bill.pdf -F ocr_backend=ocria-nano -F dpi=300 http://127.0.0.1:8000/api/extract
+curl -F file=@path/to/document.pdf -F ocr_backend=ocria-nano -F dpi=300 http://127.0.0.1:8000/api/extract
 ```
 
 - `GET /api/health` — returns LiteParse version and `ocria-nano` model status.
 - `POST /api/models/pull` — pulls/verifies `ocria-nano` via `liteparse.models.pull("ocria-nano")`.
 - `POST /api/extract` — accepts `file`, `password`, `ocr_backend`, `dpi`, and `ocr_language`.
+
+## License
+
+MIT — see [LICENSE](./LICENSE).
